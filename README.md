@@ -1,1 +1,21 @@
-# appaday-229-peppermint-getaway
+# Peppermint Getaway (AppADay 229)
+
+A Christmas maze chase. Steer Fidget, a mischievous workshop elf, through 24 mazes from December 1 to Christmas Eve, grabbing every peppermint before four pajama-clad kids catch him. Five difficulties run from Easy to Insane, with score boards for your group and the whole world.
+
+Part of [AppADay](https://augustineiacopelli.github.io/appaday/).
+
+## Play
+
+Swipe anywhere, or use the arrows or WASD. P or Escape pauses. An on-screen arrow pad can be turned on in Settings. Warm milk makes the kids sleepy so you can send them to bed for points. Your season score adds your best score on each of the 24 nights, for one difficulty.
+
+## Score boards
+
+A group board (family, class or venue, joined by a six-character code or QR) and a global board. Players appear only by a name picked from two lists. The nickname you type stays on your device. Nothing is sent until you choose.
+
+The boards run from a small Google Apps Script that is separate from every other AppADay backend. It checks that scores are possible, but someone technical could still post a believable fake, so the boards run on honesty.
+
+## Notes
+
+Single `index.html`, no build step needed to host it, no image files. Progress is kept in IndexedDB. The game plays offline once the page is open; reloading needs a connection. Fonts come from Google Fonts. The QR scanner loads jsQR from jsDelivr only on browsers without a built-in one.
+
+`node test.js` checks the engine inside the page.
