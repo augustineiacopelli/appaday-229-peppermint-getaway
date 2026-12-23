@@ -6,7 +6,7 @@ Part of [AppADay](https://augustineiacopelli.github.io/appaday/).
 
 ## Play
 
-Swipe anywhere, or use the arrows or WASD. P or Escape pauses. An on-screen arrow pad can be turned on in Settings. Warm milk makes the kids sleepy so you can send them to bed for points. Your score carries from night to night: the season score adds your best on each of the 24 nights, for one difficulty. Harder settings earn more (Easy x1, Medium x2, Hard x3, Expert x4, Insane x5). Lives left over go to the next night, with one more for every 10,000 points times the setting. Running out gives a fresh set for the next try.
+Swipe anywhere, or use the arrows or WASD. P or Escape pauses. An on-screen arrow pad can be turned on in Settings. Warm milk makes the kids sleepy so you can send them to bed for points. Your score carries from night to night: the season score adds your best on each of the 24 nights, for one difficulty. Harder settings earn more (Easy x1, Medium x2, Hard x3, Expert x4, Insane x5). Lives left over go to the next night, with one more for every 10,000 points times the setting. Running out gives a fresh set for the next try. Start over at 0 points (main menu) begins a new run from December 1 or the night reached, keeping best scores and the boards.
 
 ## Score boards
 
