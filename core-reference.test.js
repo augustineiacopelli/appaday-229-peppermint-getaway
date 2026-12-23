@@ -56,3 +56,18 @@ eq(C.board(doc, 0).map((x) => x.name + x.rank), ['Ann1', 'Bea1', 'Cy3']); eq(C.b
 C.OPTIONS.boardPerDifficulty = false; eq(C.board(doc, 0).map((x) => x.name), ['Cy', 'Ann', 'Bea']); C.OPTIONS.boardPerDifficulty = true;
 
 console.log(n + ' checks passed');
+
+// lives carry over, replays bank nothing, extra lives every 10,000 plain points, spare-life bonus capped
+(() => {
+  const A = require('assert'), C = require('./core-reference.js');
+  const best = C.emptyBest(), left = C.normLives();
+  A.strictEqual(C.entryLives(best, left, 1, 0), 5);
+  best[0][0] = 100; left[0][0] = 2; A.strictEqual(C.entryLives(best, left, 2, 0), 2);
+  A.strictEqual(C.entryLives(best, left, 1, 0), 5);
+  const S = C.newGame(2, 0, 1, 12, 19990); A.strictEqual(S.lives, 12);
+  const drain = () => { S.mode = 'play'; S.kids.forEach((k) => { k.wait = 99; k.st = 'bed'; }); const i = +Object.keys(S.mints)[0], x = i % 15, y = (i - x) / 15;
+    Object.assign(S.elf, { x, y, px: x, py: y, p: 0.999, moving: true }); S.mints = { [i]: 1 }; S.milks = {}; S.left = 1; C.step(S, 1 / 60, null); };
+  drain(); const clear = S.events.find((e) => e.type === 'clear');
+  A.strictEqual(clear.life, 5 * C.PTS.life, 'bonus capped'); A.strictEqual(S.lives, 13, 'one life for passing 20,000'); A.ok(S.score <= C.maxScore(2, 0));
+  console.log('lives checks passed');
+})();

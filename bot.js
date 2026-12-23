@@ -28,14 +28,14 @@ function think(S) {
   if (big) return big;
   return C.exits(m, e.x, e.y).sort((a, b) => near[C.idx(e.x + C.DIRS[b][0], e.y + C.DIRS[b][1])] - near[C.idx(e.x + C.DIRS[a][0], e.y + C.DIRS[a][1])])[0];
 }
-function play(level, diff, seed) {
-  const S = C.newGame(level, diff, seed); let last = '', n = 0, caught = 0, dir = null;
+function play(level, diff, seed, lives, base) {
+  const S = C.newGame(level, diff, seed, lives, base); let last = '', n = 0, caught = 0, dir = null;
   while (S.mode !== 'clear' && S.mode !== 'fail' && S.t < 240) {
     const k = S.elf.x + ',' + S.elf.y + ',' + (S.elf.p >= 1);
     if (k !== last || n % 12 === 0) { dir = think(S); last = k; }
     C.step(S, 1 / 40, dir); n++; for (const e of S.events) if (e.type === 'caught') caught++; S.events.length = 0;
   }
-  return { win: S.mode === 'clear', t: S.t, caught, score: S.score, share: S.eaten / S.total };
+  return { win: S.mode === 'clear', t: S.t, caught, score: S.score, lives: S.lives, share: S.eaten / S.total };
 }
 module.exports = { play };
 if (require.main === module) {
