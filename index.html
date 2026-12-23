@@ -1012,7 +1012,10 @@ var Snd = (function () {
 })();
 /* screens, loop, input, storage */
 var NAMES = { title: 'Peppermint Getaway', elf: 'Fidget', rosie: 'Rosie', theo: 'Theo', gus: 'Gus', june: 'June' };
-var VERSION = '2026-12-22.1';
+var VERSION = '2026-12-23.1';
+/* Harder settings are worth more. Applied only when a score is shown: saved and posted
+   scores stay as plain points, so the board script's limits and older scores still fit. */
+var MULT = [1, 2, 3, 4, 5];
 var App = (function () {
   var C = PGCore, D = Draw;
   var PORTAL = 'https://augustineiacopelli.github.io/appaday/';
@@ -1022,6 +1025,9 @@ var App = (function () {
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function worth(points, diff) { return fmt((points || 0) * MULT[diff]); }
+  /* points from the nights before this one, so the score on screen carries on */
+  function carried(best, diff, level) { return best[diff].slice(0, level - 1).reduce(function (a, b) { return a + b; }, 0); }
 
   /* ---------- storage: IndexedDB, then localStorage, then memory ---------- */
   var db = null, FB = 'appaday.229.fallback', mem = {};
@@ -1102,7 +1108,7 @@ var App = (function () {
     show('menu', '<div class="page menu"><div class="bar"><a class="back" href="' + PORTAL + '">&larr; AppADay</a><button id="who">' + esc(p ? p.n : 'Who is playing?') + '</button></div>' +
       '<h1>' + esc(NAMES.title) + '</h1><canvas id="hero" role="img" aria-label="' + esc(NAMES.elf) + ' the elf runs from four kids"></canvas>' +
       '<button class="primary big" id="play">Play December ' + lv + '</button>' +
-      '<p class="dlabel" id="dl">Difficulty: ' + C.DIFFS[diff] + '</p><div class="seg" role="group" aria-labelledby="dl">' + C.DIFFS.map(function (n, i) { return '<button data-d="' + i + '" aria-pressed="' + (i === diff) + '">' + n + '</button>'; }).join('') + '</div>' +
+      '<p class="dlabel" id="dl">Difficulty: ' + C.DIFFS[diff] + (diff ? ', points x' + MULT[diff] : '') + '</p><div class="seg" role="group" aria-labelledby="dl">' + C.DIFFS.map(function (n, i) { return '<button data-d="' + i + '" aria-pressed="' + (i === diff) + '">' + n + '</button>'; }).join('') + '</div>' +
       '<div class="two"><button id="levels">Levels</button><button id="scores">High scores</button><button id="how">How to play</button><button id="gear" aria-label="Settings">&#9881; Settings</button></div>' + foot() + '</div>');
     $('#play').onclick = function () { need(function () { var q = P(); startLevel(C.unlocked(q.best, data.settings.diff)); }); };
     $$('[data-d]').forEach(function (b) { b.onclick = function () { data.settings.diff = +b.dataset.d; save('settings'); menu(); $('[data-d="' + data.settings.diff + '"]').focus(); }; });
@@ -1135,10 +1141,10 @@ var App = (function () {
     for (l = 1; l <= 24; l++) {
       if (l % 6 === 1) h += '<h3>' + D.ROOMS[D.roomOf(l)].name + '</h3><div class="doors">';
       var best = p.best[diff][l - 1], locked = l > open;
-      h += '<button class="door' + (locked ? ' locked' : '') + (FEAST[l] ? ' named' : '') + '" data-l="' + l + '" aria-label="December ' + l + (FEAST[l] ? ', ' + FEAST[l] : '') + (locked ? ', locked' : best ? ', best ' + best : ', open') + '"><b>' + l + '</b><small>' + (locked ? 'locked' : best ? fmt(best) : 'open') + '</small></button>';
+      h += '<button class="door' + (locked ? ' locked' : '') + (FEAST[l] ? ' named' : '') + '" data-l="' + l + '" aria-label="December ' + l + (FEAST[l] ? ', ' + FEAST[l] : '') + (locked ? ', locked' : best ? ', best ' + best * MULT[diff] : ', open') + '"><b>' + l + '</b><small>' + (locked ? 'locked' : best ? worth(best, diff) : 'open') + '</small></button>';
       if (l % 6 === 0) h += '</div>';
     }
-    h += '<p class="cap" id="cap" aria-live="polite">' + (FEAST[open] ? 'December ' + open + ': ' + FEAST[open] : '&nbsp;') + '</p><p class="note">Season score: ' + fmt(C.season(p.best, diff)) + '</p></div>';
+    h += '<p class="cap" id="cap" aria-live="polite">' + (FEAST[open] ? 'December ' + open + ': ' + FEAST[open] : '&nbsp;') + '</p><p class="note">Season score: ' + worth(C.season(p.best, diff), diff) + '</p></div>';
     show('levels', h);
     $('[data-back]').onclick = menu;
     $$('[data-l]').forEach(function (b) {
@@ -1166,7 +1172,7 @@ var App = (function () {
     stopPlay(); Snd.start();
     var diff = data.settings.diff, seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0 || 1;
     show('play', playHtml());
-    G = { level: level, diff: diff, S: C.newGame(level, diff, seed), phase: 'load', t: 0, last: 0, acc: 0, input: null, paused: false, count: 0, pops: [], bits: [], caughtAt: 0, endAt: -1, queue: null, px: 0, k: 0, bg: null, dots: null, hud: {}, card: 0 };
+    G = { level: level, diff: diff, S: C.newGame(level, diff, seed), phase: 'load', t: 0, last: 0, acc: 0, input: null, paused: false, count: 0, pops: [], bits: [], caughtAt: 0, base: carried(P().best, diff, level), endAt: -1, queue: null, px: 0, k: 0, bg: null, dots: null, hud: {}, card: 0 };
     hat($('#hat')); $('#date').textContent = 'Dec ' + level; $('#pause').onclick = pause;
     wirePlay(); layout();
     say('December ' + level + '. ' + G.S.lives + ' lives.');
@@ -1232,9 +1238,9 @@ var App = (function () {
     var S = G.S;
     if (e.type === 'mint') { D.eraseMint(G.dots, G.bg, G.k, e.x, e.y); Snd.play('mint'); }
     else if (e.type === 'milk') { Snd.play('milk'); pop(e.x, e.y, 'Sleepy!'); vibe(30); }
-    else if (e.type === 'tag') { Snd.play('tag', S.chain - 1); pop(e.x, e.y, String(e.pts)); vibe(20); }
+    else if (e.type === 'tag') { Snd.play('tag', S.chain - 1); pop(e.x, e.y, String(e.pts * MULT[G.diff])); vibe(20); }
     else if (e.type === 'treatShown') Snd.play('show');
-    else if (e.type === 'treat') { Snd.play('treat'); pop(e.x, e.y, String(e.pts)); burst(e.x, e.y); vibe(20); }
+    else if (e.type === 'treat') { Snd.play('treat'); pop(e.x, e.y, String(e.pts * MULT[G.diff])); burst(e.x, e.y); vibe(20); }
     else if (e.type === 'awake') Snd.play('awake');
     else if (e.type === 'go') Snd.play('go');
     else if (e.type === 'caught') { G.caughtAt = G.t; Snd.play('caught'); Snd.music(null); vibe([80, 40, 80]); say(NAMES[e.who] + ' caught you. ' + e.lives + ' lives left.'); }
@@ -1284,7 +1290,7 @@ var App = (function () {
   }
   function hud() {
     var S = G.S, h = G.hud;
-    if (h.s !== S.score) $('#score').textContent = fmt(h.s = S.score);
+    if (h.s !== S.score) { h.s = S.score; $('#score').textContent = worth(G.base + S.score, G.diff); }
     if (h.l !== S.lives) { $('#lives').textContent = h.l = S.lives; $('#hat').setAttribute('aria-label', S.lives + ' lives'); }
     var bar = $('#sleep');
     bar.style.visibility = S.power > 0 && S.mode === 'play' ? 'visible' : 'hidden';
@@ -1344,8 +1350,8 @@ var App = (function () {
   }
   function cleared() {
     var r = last, p = P(), end = r.level === C.LEVELS;
-    say('December ' + r.level + ' cleared with ' + r.score + ' points.');
-    sheet('<h2>December ' + r.level + ' is yours!</h2><canvas class="art" aria-hidden="true"></canvas><table class="pts"><tr><td>Candy and kids</td><td>' + fmt(r.score - r.life - r.time) + '</td></tr><tr><td>Spare lives</td><td>' + fmt(r.life) + '</td></tr><tr><td>Time</td><td>' + fmt(r.time) + '</td></tr><tr class="tot"><td>Score</td><td>' + fmt(r.score) + '</td></tr><tr><td>' + (r.improved ? 'A new best!' : 'Your best: ' + fmt(p.best[r.diff][r.level - 1])) + '</td><td></td></tr><tr><td>Season score</td><td>' + fmt(C.season(p.best, r.diff)) + '</td></tr></table><p class="note" id="ranks">' + Boards.ranks(r.diff) + '</p>' +
+    say('December ' + r.level + ' cleared with ' + r.score * MULT[r.diff] + ' points.');
+    sheet('<h2>December ' + r.level + ' is yours!</h2><canvas class="art" aria-hidden="true"></canvas><table class="pts"><tr><td>Candy and kids</td><td>' + worth(r.score - r.life - r.time, r.diff) + '</td></tr><tr><td>Spare lives</td><td>' + worth(r.life, r.diff) + '</td></tr><tr><td>Time</td><td>' + worth(r.time, r.diff) + '</td></tr><tr class="tot"><td>This night' + (r.diff ? ' (x' + MULT[r.diff] + ')' : '') + '</td><td>' + worth(r.score, r.diff) + '</td></tr><tr><td>' + (r.improved ? 'A new best!' : 'Your best: ' + worth(p.best[r.diff][r.level - 1], r.diff)) + '</td><td></td></tr><tr><td>Season score</td><td>' + worth(C.season(p.best, r.diff), r.diff) + '</td></tr></table><p class="note" id="ranks">' + Boards.ranks(r.diff) + '</p>' +
       '<div class="stack"><button class="primary big" data-next>' + (end ? 'Finish the night' : 'Next night') + '</button><div class="row" style="margin:0"><button class="grow" data-again>Replay</button><button class="grow" data-lv>Levels</button></div></div>', function (s) {
       var cv = $('.art', s), t0 = performance.now();
       (function f(now) { var t = ((now || t0) - t0) / 1000, a = D.fit(cv), g = a[0]; D.actor(g, 'elf', 'win', 'down', still.matches ? 0 : t, a[1] / 2, a[2] - 6, a[2] / 270); sheetRaf = requestAnimationFrame(f); })(t0);
@@ -1365,9 +1371,9 @@ var App = (function () {
   function finale() {
     stopPlay();
     var p = P(), diff = last ? last.diff : data.settings.diff;
-    show('finale', '<div class="page"><h1>Merry Christmas</h1><canvas id="fin" style="display:block;width:100%;height:240px;border-radius:18px;margin-top:12px" role="img" aria-label="' + esc(NAMES.elf) + ' puts the candy back into four stockings"></canvas><p style="text-align:center">' + esc(NAMES.elf) + ' tiptoes back to the mantel and fills all four stockings.</p><p class="note">' + C.DIFFS[diff] + ' season score: ' + fmt(C.season(p.best, diff)) + '</p><div class="stack">' + (diff < 4 ? '<button class="primary big" data-up>Try ' + C.DIFFS[diff + 1] + '</button>' : '') + '<button data-sc>High scores</button><button data-back>Menu</button></div></div>');
+    show('finale', '<div class="page"><h1>Merry Christmas</h1><canvas id="fin" style="display:block;width:100%;height:240px;border-radius:18px;margin-top:12px" role="img" aria-label="' + esc(NAMES.elf) + ' puts the candy back into four stockings"></canvas><p style="text-align:center">' + esc(NAMES.elf) + ' tiptoes back to the mantel and fills all four stockings.</p><p class="note">' + C.DIFFS[diff] + ' season score: ' + worth(C.season(p.best, diff), diff) + '</p><div class="stack">' + (diff < 4 ? '<button class="primary big" data-up>Try ' + C.DIFFS[diff + 1] + '</button>' : '') + '<button data-sc>High scores</button><button data-back>Menu</button></div></div>');
     var cv = $('#fin'); animate(function (t) { D.finale(cv, still.matches ? 8 : t); });
-    say('Merry Christmas. Season score ' + C.season(p.best, diff));
+    say('Merry Christmas. Season score ' + C.season(p.best, diff) * MULT[diff]);
     var up = $('[data-up]'); if (up) up.onclick = function () { data.settings.diff = diff + 1; save('settings'); menu(); };
     $('[data-sc]').onclick = function () { Boards.screen(); }; $('[data-back]').onclick = menu;
   }
@@ -1377,7 +1383,7 @@ var App = (function () {
     var cards = [['swipe', 'Swipe anywhere, or use the arrows or W A S D. You can turn before you reach the corner.'], ['candy', 'Grab every peppermint and mug of milk to clear the night. Bonus treats appear for a few seconds.'], ['milk', 'Warm milk makes the kids sleepy. Touch a sleepy kid to send them to bed for points.'], ['avoid', 'An awake kid who touches you costs a life.']];
     show('how', '<div class="page">' + head('How to play') + cards.map(function (c) { return '<div class="how"><canvas data-h="' + c[0] + '" aria-hidden="true"></canvas><p>' + c[1] + '</p></div>'; }).join('') +
       '<h3>The kids</h3><p><b>' + NAMES.rosie + '</b> runs straight at you.<br><b>' + NAMES.theo + '</b> heads for where you are going.<br><b>' + NAMES.gus + '</b> charges, then gets distracted.<br><b>' + NAMES.june + '</b> sneaks around the other way.</p>' +
-      '<h3>Scores</h3><p>Your season score adds your best score on each of the 24 nights, for one difficulty. Replay any night to raise it. Scores come from each phone, so the score boards run on honesty.</p>' + foot() + '</div>');
+      '<h3>Scores</h3><p>Your score carries from night to night. Your season score adds your best on each of the 24 nights, for one difficulty, and replaying a night can raise it. Harder settings earn more: Medium x2, Hard x3, Expert x4, Insane x5. Scores come from each phone, so the score boards run on honesty.</p>' + foot() + '</div>');
     $('[data-back]').onclick = menu;
     var cv = $$('[data-h]');
     animate(function (t) {
@@ -1453,7 +1459,7 @@ var App = (function () {
       menu();
     });
   }
-  return { boot: boot, data: data, save: save, P: P, players: players, addPlayer: addPlayer, need: need, show: show, sheet: sheet, closeSheet: closeSheet, ask: ask, say: say, head: head, foot: foot, esc: esc, fmt: fmt, $: $, $$: $$, menu: menu, settings: settings, levels: levels, startLevel: startLevel, animate: animate, onClose: null, bot: null,
+  return { worth: worth, boot: boot, data: data, save: save, P: P, players: players, addPlayer: addPlayer, need: need, show: show, sheet: sheet, closeSheet: closeSheet, ask: ask, say: say, head: head, foot: foot, esc: esc, fmt: fmt, $: $, $$: $$, menu: menu, settings: settings, levels: levels, startLevel: startLevel, animate: animate, onClose: null, bot: null,
     screen: function () { return screen; }, playing: function () { return screen === 'play' && !!G && G.S.mode !== 'clear' && G.S.mode !== 'fail'; },
     game: function () { return G; }, advance: advance, render: function () { if (G) render(); } };
 })();
@@ -1685,11 +1691,12 @@ var Boards = (function () {
     draw();
     if (on() && p) { var s = S(); (s.dirty ? send(data.players.active) : Promise.resolve()).then(refresh); }
   }
-  function rowsHtml(rows, me, kick) {
+  function scale(diff) { return C.OPTIONS.boardPerDifficulty ? diff : 0; }
+  function rowsHtml(rows, diff, me, kick) {
     if (!rows.length) return '<p style="text-align:center">No scores here yet.</p>';
     return '<ol class="board">' + rows.map(function (r) {
       var you = r.id === me;
-      return '<li class="' + (you ? 'me' : '') + '"><span class="rk">' + r.rank + '</span><span class="nm">' + esc(r.name) + (you ? ' (You)' : '') + '<br><span class="lv">' + r.cleared + (r.cleared === 1 ? ' level' : ' levels') + '</span></span><span class="sc">' + A.fmt(r.score) + '</span>' + (kick && !you ? '<button data-kick="' + r.id + '" aria-label="Remove ' + esc(r.name) + '">Remove</button>' : '') + '</li>';
+      return '<li class="' + (you ? 'me' : '') + '"><span class="rk">' + r.rank + '</span><span class="nm">' + esc(r.name) + (you ? ' (You)' : '') + '<br><span class="lv">' + r.cleared + (r.cleared === 1 ? ' level' : ' levels') + '</span></span><span class="sc">' + A.worth(r.score, scale(diff)) + '</span>' + (kick && !you ? '<button data-kick="' + r.id + '" aria-label="Remove ' + esc(r.name) + '">Remove</button>' : '') + '</li>';
     }).join('') + '</ol>';
   }
   function draw() {
@@ -1701,12 +1708,12 @@ var Boards = (function () {
     if (note) h += '<p class="note">' + esc(note) + '</p>';
     if (view.tab === 'phone') {
       var rows = C.board(C.normDoc({ players: data.players.list }), d);
-      h += rowsHtml(rows, data.players.active);
+      h += rowsHtml(rows, d, data.players.active);
     } else if (s.closed) h += '<p class="note">The boards are closed right now</p>';
     else if (view.tab === 'global') {
       var g = s.boards ? C.publicRows(s.boards[list(d)]) : null, mine = C.season(p.best, d);
-      h += g ? rowsHtml(g, s.id) : '<p style="text-align:center">' + (view.offline ? 'No connection.' : 'Loading...') + '</p>';
-      if (g && p.share === 'yes' && mine && !g.some(function (r) { return r.id === s.id; })) h += '<ol class="board"><li class="me"><span class="rk">-</span><span class="nm">' + esc(C.publicName(p.a, p.b)) + ' (You)<br><span class="lv">not in the top 50 yet</span></span><span class="sc">' + A.fmt(mine) + '</span></li></ol>';
+      h += g ? rowsHtml(g, d, s.id) : '<p style="text-align:center">' + (view.offline ? 'No connection.' : 'Loading...') + '</p>';
+      if (g && p.share === 'yes' && mine && !g.some(function (r) { return r.id === s.id; })) h += '<ol class="board"><li class="me"><span class="rk">-</span><span class="nm">' + esc(C.publicName(p.a, p.b)) + ' (You)<br><span class="lv">not in the top 50 yet</span></span><span class="sc">' + A.worth(mine, scale(d)) + '</span></li></ol>';
       if (p.share !== 'yes') h += '<p class="note">Your scores are not on the global board.</p><div class="row"><button class="grow" id="joinGlobal">Put me on it</button></div>';
     } else {
       if (p.groups.indexOf(view.code) < 0) view.code = p.groups[0] || null;
@@ -1716,7 +1723,7 @@ var Boards = (function () {
         if (p.groups.length > 1) h += '<div class="row"><select id="gpick" aria-label="Group">' + p.groups.map(function (c) { return '<option value="' + c + '"' + (c === view.code ? ' selected' : '') + '>' + esc(s.groups[c] ? s.groups[c].name : dash(c)) + '</option>'; }).join('') + '</select></div>';
         else h += '<h3>' + esc(gv ? gv.name : dash(view.code)) + '</h3>';
         var gr = gv ? C.groupRows(gv, list(d)) : null, owner = gv && gv.owner === s.id;
-        h += gr ? rowsHtml(gr, s.id, owner && view.manage) : '<p style="text-align:center">' + (view.offline ? 'No connection.' : 'Loading...') + '</p>';
+        h += gr ? rowsHtml(gr, d, s.id, owner && view.manage) : '<p style="text-align:center">' + (view.offline ? 'No connection.' : 'Loading...') + '</p>';
         h += '<div class="row"><button class="grow" id="gcode">Show code</button><button class="grow" id="gvenue">Venue screen</button></div><div class="row">' + (p.groups.length < 3 ? '<button class="grow" id="gjoin">Join another</button><button class="grow" id="gmake">Start another</button>' : '') + '</div><div class="row">' + (owner ? '<button class="grow" id="gman" aria-pressed="' + !!view.manage + '">Remove players</button><button class="grow" id="gend">End group</button>' : '') + '<button class="grow" id="gleave">Leave group</button></div>';
       }
     }
@@ -1851,7 +1858,7 @@ var Boards = (function () {
     var g = S().groups[venue.code];
     if (!g) return closeVenue();
     $('#vdiff').textContent = C.OPTIONS.boardPerDifficulty ? C.DIFFS[venue.diff] : 'All scores';
-    $('#vrows').innerHTML = rowsHtml(C.groupRows(g, list(venue.diff)), null);
+    $('#vrows').innerHTML = rowsHtml(C.groupRows(g, list(venue.diff)), venue.diff, null);
   }
   function closeVenue() {
     if (!venue) return;
